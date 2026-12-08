@@ -267,6 +267,7 @@ output "s3_bucket_name" {
 
 # Jenkins webhook automation test
 output "ssh_command_ubuntu24" {
-  value = "ssh -i terraformkey.pem ubuntu@${aws_eip.ubuntu24.public_ip}"
+  description = "SSH command to connect to Ubuntu 24.04 EC2"
+  value       = "ssh -i terraformkey.pem ubuntu@${aws_instance.ubuntu24.public_ip}"
 }
 
