@@ -35,7 +35,7 @@ resource "aws_vpc" "terraformvpc" {
   enable_dns_hostnames = true
 
   tags = {
-    Name = "terraformvpc"
+    Name    = "terraformvpc"
     Managed = "Terraform"
   }
 }
@@ -233,11 +233,11 @@ resource "aws_instance" "ubuntu24" {
 
 
 resource "aws_s3_bucket" "terraformbucket" {
-    bucket = "my-terraform-project-2026-unique-180405"
+  bucket = "my-terraform-project-2026-unique-180405"
 
   tags = {
-    Name        = "My bucket"
-    Managed     = "Terraform"
+    Name    = "My bucket"
+    Managed = "Terraform"
   }
 }
 
