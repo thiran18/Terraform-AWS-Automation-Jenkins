@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -14,20 +15,17 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
-                echo 'Source code checked out from GitHub.'
+                echo 'GitHub source code downloaded.'
             }
         }
 
-        stage('Check Terraform Files') {
+        stage('Terraform Format Check') {
             steps {
-                sh '''
-                    set -eu
-                    terraform version
-                    terraform fmt -check -recursive
-                '''
+                sh 'terraform fmt -check -recursive'
             }
         }
 
@@ -49,11 +47,11 @@ pipeline {
             }
         }
 
-        stage('Approval') {
+        stage('Create Approval') {
             steps {
                 input(
-                    message: 'Review the Terraform plan in the build log. Do you approve deploying these AWS resources?',
-                    ok: 'Approve deployment'
+                    message: 'Approve creation of AWS infrastructure?',
+                    ok: 'Create Infrastructure'
                 )
             }
         }
@@ -63,15 +61,42 @@ pipeline {
                 sh 'terraform apply -input=false -auto-approve tfplan'
             }
         }
+
+        stage('Test Infrastructure') {
+            steps {
+                echo 'AWS infrastructure has been created.'
+                echo 'You can inspect and test the AWS resources now.'
+                input(
+                    message: 'Have you finished testing? Approve to destroy AWS infrastructure.',
+                    ok: 'Continue to Destroy'
+                )
+            }
+        }
+
+        stage('Terraform Destroy Plan') {
+            steps {
+                sh 'terraform plan -destroy -input=false -out=destroy.tfplan'
+            }
+        }
+
+        stage('Terraform Destroy') {
+            steps {
+                sh 'terraform apply -input=false -auto-approve destroy.tfplan'
+            }
+        }
     }
 
     post {
         success {
-            echo 'Terraform deployment completed successfully.'
-            sh 'terraform destroy -input=false -auto-approve tfplan'
+            echo 'SUCCESS: Infrastructure created, tested and destroyed.'
         }
+
         failure {
-            echo 'Pipeline failed. Review the stage logs before retrying.'
+            echo 'Pipeline failed. Check the Jenkins console output.'
+        }
+
+        aborted {
+            echo 'Pipeline aborted. Check whether AWS resources remain.'
         }
     }
 }
