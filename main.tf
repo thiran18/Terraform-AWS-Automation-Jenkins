@@ -265,6 +265,7 @@ output "s3_bucket_name" {
   value = aws_s3_bucket.terraformbucket.bucket
 }
 
+# Jenkins webhook automation test
 output "ssh_command_ubuntu24" {
   value = "ssh -i terraformkey.pem ubuntu@${aws_eip.ubuntu24.public_ip}"
 }
