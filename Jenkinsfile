@@ -68,6 +68,7 @@ pipeline {
     post {
         success {
             echo 'Terraform deployment completed successfully.'
+            sh 'terraform destroy -input=false -auto-approve tfplan'
         }
         failure {
             echo 'Pipeline failed. Review the stage logs before retrying.'
