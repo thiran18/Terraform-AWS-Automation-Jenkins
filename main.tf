@@ -309,6 +309,10 @@ resource "aws_s3_bucket" "terraformbucket" {
     Managed = "Terraform"
   }
 }
+# =========================================================
+# OUTPUTS
+# =========================================================
+
 
 # =========================================================
 # OUTPUTS
@@ -336,9 +340,4 @@ output "private_instance_ip" {
 
 output "s3_bucket_name" {
   value = aws_s3_bucket.terraformbucket.bucket
-}
-# Jenkins webhook automation test
-output "ssh_command_ubuntu24" {
-  description = "SSH command to connect to Ubuntu 24.04 EC2"
-  value       = "ssh -i terraformkey.pem ubuntu@${aws_instance.ubuntu24.public_ip}"
 }

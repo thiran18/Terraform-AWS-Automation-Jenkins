@@ -1,101 +1,58 @@
-pipeline {
+pipeline{
     agent any
 
-    options {
-        timestamps()
-        disableConcurrentBuilds()
-        skipDefaultCheckout(true)
-    }
+    stages{
 
-    environment {
-        AWS_DEFAULT_REGION = 'ap-south-1'
-        TF_IN_AUTOMATION   = 'true'
-        TF_INPUT           = 'false'
-    }
-
-    stages {
-
-        stage('Checkout') {
-            steps {
+        stage('checkout form github'){
+            steps{
                 checkout scm
-                echo 'GitHub source code downloaded.'
+                echo 'Source code checked out from GitHub.'
             }
         }
 
-        stage('Terraform Format Check') {
-            steps {
-                sh 'terraform fmt -check -recursive'
+        stage('Check Terraform Files and Format IT'){
+            steps{
+                echo 'View Terraform version'
+                sh 'terraform --version'
+                echo 'Format Terraform .tf files'
+                sh 'terraform fmt'
             }
         }
 
-        stage('Terraform Init') {
-            steps {
-                sh 'terraform init -input=false'
+        stage('Run Terraform init'){
+            steps{
+                sh 'terraform init'
             }
         }
 
-        stage('Terraform Validate') {
-            steps {
-                sh 'terraform validate'
+        stage('Terraform Plan'){
+            steps{
+                sh 'terraform plan'
             }
         }
 
-        stage('Terraform Plan') {
-            steps {
-                sh 'terraform plan -input=false -out=tfplan'
-            }
-        }
-
-        stage('Create Approval') {
-            steps {
+        stage('Approval for Terraform apply'){
+            steps{
                 input(
-                    message: 'Approve creation of AWS infrastructure?',
-                    ok: 'Create Infrastructure'
+                    message: 'Review the terraform plan in the build log.Do you approve deploying these AWS resources?',
+                    ok: 'Approve deployment'
                 )
             }
         }
 
-        stage('Terraform Apply') {
-            steps {
-                sh 'terraform apply -input=false -auto-approve tfplan'
-            }
-        }
-
-        stage('Test Infrastructure') {
-            steps {
-                echo 'AWS infrastructure has been created.'
-                echo 'You can inspect and test the AWS resources now.'
-                input(
-                    message: 'Have you finished testing? Approve to destroy AWS infrastructure.',
-                    ok: 'Continue to Destroy'
-                )
-            }
-        }
-
-        stage('Terraform Destroy Plan') {
-            steps {
-                sh 'terraform plan -destroy -input=false -out=destroy.tfplan'
-            }
-        }
-
-        stage('Terraform Destroy') {
-            steps {
-                sh 'terraform apply -input=false -auto-approve destroy.tfplan'
+        stage('Terraform Apply'){
+            steps{
+                sh 'terraform apply --auto-approve'
             }
         }
     }
 
-    post {
+    post{
         success {
-            echo 'SUCCESS: Infrastructure created, tested and destroyed.'
+            echo 'Terraform deplyment completed successfully.'
         }
-
         failure {
-            echo 'Pipeline failed. Check the Jenkins console output.'
-        }
-
-        aborted {
-            echo 'Pipeline aborted. Check whether AWS resources remain.'
+            echo 'Pipeline failed. Review the build logs before retry.'
         }
     }
 }
