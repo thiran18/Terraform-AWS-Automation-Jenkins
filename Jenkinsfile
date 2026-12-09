@@ -17,12 +17,23 @@ pipeline{
                 sh 'terraform fmt'
             }
         }
+
+                stage('Run Terraform init'){
+            steps{
+                sh 'terraform init'
+            }
+        }
+
+        stage('Terraform Plan'){
+            steps{
+                sh 'terraform plan'
+            }
+        }
     }
 
     post{
         success {
             echo 'Terraform deployment completed successfully.'
-            echo 'Terraform destroy completed successfully.'
         }
         failure {
             echo 'Pipeline failed. Review the build logs before retry.'
