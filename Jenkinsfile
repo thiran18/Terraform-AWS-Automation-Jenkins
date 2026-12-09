@@ -17,8 +17,13 @@ pipeline{
                 sh 'terraform fmt'
             }
         }
-
-                stage('Run Terraform init'){
+        
+        stage('Terraform validate'){
+            steps{
+                sh 'terraform validate'
+            }
+        }
+        stage('Run Terraform init'){
             steps{
                 sh 'terraform init'
             }
@@ -27,6 +32,11 @@ pipeline{
         stage('Terraform Plan'){
             steps{
                 sh 'terraform plan'
+            }
+        }
+        stage('Terraform Apply'){
+            steps{
+                sh 'terraform apply --auto-approve'
             }
         }
     }
