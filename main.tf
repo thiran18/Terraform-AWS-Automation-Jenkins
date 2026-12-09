@@ -1,6 +1,6 @@
-# =========================================================
-# Terraform and Provider Block
-# =========================================================
+#=======================================================
+# Terraform & Provider Block
+#=======================================================
 terraform {
   required_providers {
     aws = {
@@ -25,14 +25,14 @@ data "aws_key_pair" "terraformkey" {
   key_name = "terraform"
 }
 
-# =========================================================
-# VPC
-# =========================================================
-
-resource "aws_vpc" "terraformvpc" {
+#===========================================================
+# Create the vpc
+#===========================================================
+resource "aws_vpc" "terraform_vpc" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = true
   enable_dns_hostnames = true
+  instance_tenancy     = "default"
 
   tags = {
     Name    = "terraformvpc"
@@ -40,56 +40,56 @@ resource "aws_vpc" "terraformvpc" {
   }
 }
 
-# =========================================================
-# INTERNET GATEWAY
-# =========================================================
+#============================================================
+# Create Internet GATEWAY
+#==============================================================
 
 resource "aws_internet_gateway" "igw" {
-  vpc_id = aws_vpc.terraformvpc.id
+  vpc_id = aws_vpc.terraform_vpc.id
 
   tags = {
     Name = "terraformvpc-igw"
   }
 }
 
-# =========================================================
-# PUBLIC SUBNET
-# =========================================================
+#=============================================================
+# create Public subnet
+#=============================================================
 
 resource "aws_subnet" "public" {
-  vpc_id                  = aws_vpc.terraformvpc.id
+  vpc_id                  = aws_vpc.terraform_vpc.id
   cidr_block              = "10.0.1.0/24"
+  availability_zone       = "ap-south-1b"
   map_public_ip_on_launch = true
-  availability_zone       = "ap-south-1a"
 
   tags = {
-    Name = "terraformvpc-public-subnet"
+    Name = "terraform-public-subnet"
     Type = "Public"
   }
 }
 
-# =========================================================
-# PRIVATE SUBNET
-# =========================================================
+#=============================================================
+# create Private subnet
+#=============================================================
 
 resource "aws_subnet" "private" {
-  vpc_id                  = aws_vpc.terraformvpc.id
+  vpc_id                  = aws_vpc.terraform_vpc.id
   cidr_block              = "10.0.2.0/24"
   availability_zone       = "ap-south-1b"
   map_public_ip_on_launch = false
 
   tags = {
-    Name = "terraformvpc-private-subnet"
+    Name = "terraform-private-subnet"
     Type = "Private"
   }
 }
 
-# =========================================================
-# Public ROUTE TABLE
-# =========================================================
+#===============================================================
+# Create Route table for Public
+#===============================================================
 
 resource "aws_route_table" "public" {
-  vpc_id = aws_vpc.terraformvpc.id
+  vpc_id = aws_vpc.terraform_vpc.id
 
   route {
     cidr_block = "0.0.0.0/0"
@@ -106,12 +106,12 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# =========================================================
-# Private ROUTE TABLE
-# =========================================================
+#===============================================================
+# Create Route table for Private
+#===============================================================
 
 resource "aws_route_table" "private" {
-  vpc_id = aws_vpc.terraformvpc.id
+  vpc_id = aws_vpc.terraform_vpc.id
 
 
   tags = {
@@ -125,12 +125,15 @@ resource "aws_route_table_association" "private" {
 }
 
 # =========================================================
-# SECURITY GROUP
+# SECURITY GROUP for public subnets
 # =========================================================
 
-resource "aws_security_group" "ec2_sg" {
-  name   = "terraform-ec2-sg"
-  vpc_id = aws_vpc.terraformvpc.id
+
+resource "aws_security_group" "public_ec2_sg" {
+  name        = "terraform-public_ec2-sg"
+  vpc_id      = aws_vpc.terraform_vpc.id
+  description = "Security group for public EC2"
+
 
   # SSH
   ingress {
@@ -169,9 +172,54 @@ resource "aws_security_group" "ec2_sg" {
   }
 
   tags = {
-    Name = "terraform-ec2-sg"
+    Name = "terraform-public_ec2-sg"
   }
 }
+
+
+# =========================================================
+# PRIVATE EC2 SECURITY GROUP
+# =========================================================
+
+resource "aws_security_group" "private_ec2_sg" {
+  name        = "terraform-private-ec2-sg"
+  description = "Security group for private EC2"
+  vpc_id      = aws_vpc.terraform_vpc.id
+
+  # SSH access only from Public EC2 Security Group
+  ingress {
+    description     = "SSH from Public EC2"
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    security_groups = [aws_security_group.public_ec2_sg.id]
+  }
+
+  # HTTP access only from Public EC2 Security Group
+  ingress {
+    description     = "HTTP from Public EC2"
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.public_ec2_sg.id]
+  }
+
+  # Allow outbound traffic
+  egress {
+    description = "Allow outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name    = "terraform-private-ec2-sg"
+    Type    = "Private"
+    Managed = "Terraform"
+  }
+}
+
 
 # =========================================================
 # UBUNTU 24.04 LTS AMI
@@ -199,10 +247,8 @@ data "aws_ami" "ubuntu24" {
   }
 }
 
-
-
 # =========================================================
-# Create EC2 instance on UBUNTU 24.04
+# Create  Public EC2 instance on UBUNTU 24.04
 # =========================================================
 
 resource "aws_instance" "ubuntu24" {
@@ -210,7 +256,7 @@ resource "aws_instance" "ubuntu24" {
   instance_type = "t3.micro"
 
   subnet_id              = aws_subnet.public.id
-  vpc_security_group_ids = [aws_security_group.ec2_sg.id]
+  vpc_security_group_ids = [aws_security_group.public_ec2_sg.id]
 
   key_name = data.aws_key_pair.terraformkey.key_name
 
@@ -220,12 +266,35 @@ resource "aws_instance" "ubuntu24" {
   }
 
   tags = {
-    Name    = "terraform-ubuntu24"
+    Name    = "terraform-ubuntu24-public"
     OS      = "Ubuntu 24.04 LTS"
     Managed = "Terraform"
   }
 }
+# =========================================================
+# Create  Private EC2 instance on UBUNTU 24.04
+# =========================================================
 
+resource "aws_instance" "private_ubuntu24" {
+  ami           = data.aws_ami.ubuntu24.id
+  instance_type = "t3.micro"
+
+  subnet_id              = aws_subnet.private.id
+  vpc_security_group_ids = [aws_security_group.private_ec2_sg.id]
+
+  key_name = data.aws_key_pair.terraformkey.key_name
+
+  root_block_device {
+    volume_size = 10
+    volume_type = "gp3"
+  }
+
+  tags = {
+    Name    = "terraform-ubuntu24-private"
+    OS      = "Ubuntu 24.04 LTS"
+    Managed = "Terraform"
+  }
+}
 
 # =========================================================
 # S3 BUCKET
@@ -246,27 +315,25 @@ resource "aws_s3_bucket" "terraformbucket" {
 # =========================================================
 
 output "vpc_id" {
-  value = aws_vpc.terraformvpc.id
+  value = aws_vpc.terraform_vpc.id
 }
 
-output "ubuntu24_instance_id" {
+output "public_instance_id" {
   value = aws_instance.ubuntu24.id
 }
 
-output "ubuntu24_public_ip" {
+output "public_instance_ip" {
   value = aws_instance.ubuntu24.public_ip
 }
 
-output "ubuntu24_private_ip" {
-  value = aws_instance.ubuntu24.private_ip
+output "private_instance_id" {
+  value = aws_instance.private_ubuntu24.id
+}
+
+output "private_instance_ip" {
+  value = aws_instance.private_ubuntu24.private_ip
 }
 
 output "s3_bucket_name" {
   value = aws_s3_bucket.terraformbucket.bucket
 }
-
-# Jenkins webhook automation test
-output "ssh_command_ubuntu24" {
-  value = "ssh -i terraformkey.pem ubuntu@${aws_eip.ubuntu24.public_ip}"
-}
-
