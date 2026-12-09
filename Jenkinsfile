@@ -39,10 +39,16 @@ pipeline{
                 sh 'terraform plan'
             }
         }
-        
+
         stage('Terraform Apply'){
             steps{
                 sh 'terraform apply --auto-approve'
+            }
+        }
+
+        stage('Terraform destroy'){
+            steps{
+                sh 'terraform destroy --auto-approve'
             }
         }
     }
