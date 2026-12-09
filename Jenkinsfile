@@ -19,6 +19,13 @@ pipeline{
             }
         }
 
+        stage('Check Terraform validate'){
+            steps{
+                echo 'validate Terraform .tf files'
+                sh 'terraform validate'
+            }
+        }
+
         stage('Run Terraform init'){
             steps{
                 sh 'terraform init'
